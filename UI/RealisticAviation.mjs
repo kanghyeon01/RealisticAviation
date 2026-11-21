@@ -197,8 +197,12 @@ function toggles(options) {
 // A small heading over a group of rows in the airport panel (airspace, runway, ground, radio).
 const HEADING_STYLE = { color: "rgb(143, 184, 216)", fontSize: "12rem", letterSpacing: "1rem", textTransform: "uppercase" };
 
-function headingRow(key, label) {
-    return React.createElement(InfoRow, { key: key, left: React.createElement("div", { style: HEADING_STYLE }, label) });
+// A thin line above every heading but the first (the game draws one above the section already), as in the preview.
+const HEADING_DIVIDER_STYLE = { borderTop: "1rem solid rgba(255, 255, 255, 0.12)", marginTop: "6rem", paddingTop: "4rem" };
+
+function headingRow(key, label, divider) {
+    const row = React.createElement(InfoRow, { left: React.createElement("div", { style: HEADING_STYLE }, label) });
+    return React.createElement("div", { key: key, style: divider ? HEADING_DIVIDER_STYLE : null }, row);
 }
 
 function checkboxRow(key, label, checked, onChange, tooltip) {
@@ -244,7 +248,7 @@ function AirportSection(props) {
         }) : null,
         checkboxRow("vor", translate("RealisticAviation.Vor.Label", "VOR"), props.vor,
             () => api.trigger(GROUP, "ToggleVor"), translate("RealisticAviation.Vor.Tooltip", "")),
-        headingRow("runwayHeading", translate("RealisticAviation.Heading.Runway", "Runway")),
+        headingRow("runwayHeading", translate("RealisticAviation.Heading.Runway", "Runway"), true),
         checkboxRow("lineUp", translate("RealisticAviation.LineUp.Label", "Line up and wait"), props.lineUp,
             () => api.trigger(GROUP, "ToggleLineUpAndWait"), translate("RealisticAviation.LineUp.Tooltip", "")),
     ];
@@ -270,7 +274,7 @@ function AirportSection(props) {
             tooltip: translate("RealisticAviation.Charts.Tooltip", ""),
         }));
     }
-    rows.push(headingRow("groundHeading", translate("RealisticAviation.Heading.Ground", "Ground")));
+    rows.push(headingRow("groundHeading", translate("RealisticAviation.Heading.Ground", "Ground"), true));
     if (props.pushback) {
         rows.push(checkboxRow("longPushback", translate("RealisticAviation.LongPushback.Label", "Long pushback"), props.longPushback,
             () => api.trigger(GROUP, "ToggleLongPushback"), translate("RealisticAviation.LongPushback.Tooltip", "")));
@@ -300,7 +304,7 @@ function AirportSection(props) {
         uppercase: true,
         tooltip: translate("RealisticAviation.GateSpacing.Tooltip", ""),
     }));
-    rows.push(headingRow("radioHeading", translate("RealisticAviation.Heading.Radio", "Radio")));
+    rows.push(headingRow("radioHeading", translate("RealisticAviation.Heading.Radio", "Radio"), true));
     const frequencyKey = "RealisticAviation.Radio.Frequency";
     if (props.hasApproach) {
         rows.push(...radioRows("approachRadio", props.approachRadio, translate, frequencyKey, "Frequency"));
