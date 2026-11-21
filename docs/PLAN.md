@@ -1329,7 +1329,11 @@ the approval and taxiing airplanes are held before it, so whatever the game stop
 holds behind it (user: an airplane standing where the push goes is the deadlock itself). Where the push ends is
 unchanged (max distance, path turn). No runway check in the push (user: a stand whose push reaches a runway before the
 path turns is a bad airport layout; none in the base game): check again if an airport DLC comes out.
-Not verified yet whether the game's target (about 1-2 m ahead while stopped) lets the airplane roll on at 3 m/s.
+Verified (2026-11-21, logger, 18:36-22:59, 7-gate airport): 37 pushes of 9 airplanes had the game's max speed at 0
+(Blocker Continuing or Crossing, no airplane named: the 10-29 case) for up to 7 snapshots (about 1 s each); in all 195
+snapshots the airplane went on at 3 m/s and moved about 3 m per snapshot. All 304 pushes of the session reached the
+turn (the last one began 0.4 s before the log ended). The old min(game, 3 m/s) would have stopped each of them; whether
+any would have stayed stopped for good is not known.
 
 ## Security review fixes (user, 2026-11-04)
 
