@@ -207,6 +207,19 @@ namespace RealisticAviation
                 "On by default at class B and C airports, off at class D; when the airport's class changes, it goes back to the new class's default. " +
                 "The procedures are RNP either way."
             },
+            { "RealisticAviation.GateSpacing.Label", "One arrival per gate" },
+            { "RealisticAviation.GateSpacing.Cargo", "Cargo" },
+            { "RealisticAviation.GateSpacing.Passenger", "Passenger" },
+            { "RealisticAviation.Heading.Airspace", "Airspace" },
+            { "RealisticAviation.Heading.Runway", "Runway" },
+            { "RealisticAviation.Heading.Ground", "Ground" },
+            { "RealisticAviation.Heading.Radio", "Radio" },
+            { "RealisticAviation.Radio.Frequency", "Frequency" },
+            {
+                "RealisticAviation.GateSpacing.Tooltip",
+                "When on, an arrival keeps holding while another airplane bound for the same gate is between final and that gate, " +
+                "so arrivals for a busy gate don't queue up on the taxiways. Arrivals for other gates are not held."
+            },
             { m_Setting.GetOptionLabelLocaleID(nameof(Setting.EnablePushback)), "Pushback" },
             {
                 m_Setting.GetOptionDescLocaleID(nameof(Setting.EnablePushback)),
@@ -415,6 +428,19 @@ namespace RealisticAviation
                 "켜면 이 공항의 IFR 차트에 공항 중심의 VOR과 그 주파수·식별자·모스 부호, 둘레의 컴퍼스 로즈가 나옵니다. " +
                 "기본값은 Class B·C 공항은 켜짐, Class D 공항은 꺼짐이고, 공항 등급이 바뀌면 바뀐 등급의 기본값으로 돌아갑니다. " +
                 "절차는 어느 쪽이든 RNP입니다."
+            },
+            { "RealisticAviation.GateSpacing.Label", "게이트별 도착기 분리" },
+            { "RealisticAviation.GateSpacing.Cargo", "화물" },
+            { "RealisticAviation.GateSpacing.Passenger", "여객" },
+            { "RealisticAviation.Heading.Airspace", "공역" },
+            { "RealisticAviation.Heading.Runway", "활주로" },
+            { "RealisticAviation.Heading.Ground", "지상" },
+            { "RealisticAviation.Heading.Radio", "관제 교신" },
+            { "RealisticAviation.Radio.Frequency", "주파수" },
+            {
+                "RealisticAviation.GateSpacing.Tooltip",
+                "켜면 같은 게이트로 가는 다른 비행기가 파이널에서 게이트 사이에 있는 동안 도착기가 홀딩을 계속합니다. " +
+                "붐비는 게이트로 가는 도착기가 유도로에 줄지어 서는 것을 막습니다. 다른 게이트로 가는 도착기는 붙잡지 않습니다."
             },
             { m_Setting.GetOptionLabelLocaleID(nameof(Setting.EnablePushback)), "Pushback" },
             {

@@ -1237,6 +1237,9 @@ Versions: MAJOR.MINOR.PATCH (the patch was meant as a letter, 1.1a, but the game
   Then (user: every calibration step cost a game restart): ChartGainFile reads the gains from ModsData/RealisticAviation/VfrChartGains.txt (lines "ground|urban|water r g b") whenever the game takes an entry's colours (the chart opening), again only once the file changed; the entries carry m_GainKey. Calibrate by editing the file and reopening the chart; when done, move the values into the code and remove the file reading.
   Then (user): streams as on the chart. StreamLines: the water sampled again on an 8 m grid in the terrain job; the wide water is where a disc 40 m across fits (chamfer distance from the land, then within 20 m of those cells), the rest narrow; the narrow water thinned to one cell (Zhang-Suen) in the job; on collecting, the centre cells traced into lines (diagonal steps only where no side cell joins them, so stair steps aren't junctions; spurs and pieces under 4 cells dropped; two 1-2-1 smoothing passes) and drawn in #4a7fc0 (gain key "stream" in the calibration file), 8 m wide (user: as thick as the first outlines), with the water entry. Shoreline pieces with stream water within 3 fine cells and no wide water are left out.
   Then (user: the creek passed; ponds and narrow inlets came out as lines, and the shoreline cut across the inlets): each piece of narrow water (8-joined) is measured for its mean water speed (WaterUtils.SampleVelocity) in the job; slower than stream-speed (0.5, calibration file; pieces over 20 cells logged as "VFR chart narrow water") it is still water and classed wide (outlined). The shoreline is traced on the 8 m grid (the fine depths), so it follows inlets and ponds; pieces with stream water within 2 fine cells and no wide water are left out.
+  Then (user, 2026-10-29, after 1.3.0): the town pond by Lafayette street still came out as a blue line (its water moved
+  above kMinStreamSpeed in the simulation). Tried: a narrow piece must also run into wide water or off the map to be a
+  stream; reverted (user: a player may build an artificial stream that runs into nothing). Left as is.
   Then (user: the chart stalls the game on opening, a 14900K): the terrain job was one long job registered as the terrain and water systems' reader, so they waited for it every frame, and the tracing and the 2,688² texture ran on the main thread. Now SampleRowsJob (IJobParallelFor, a row a job, on every worker) samples the cell heights and depths and the fine depths and speeds and is the only reader; ProcessJob (bands, MEF, peaks, stream classes, flow test, centre cells, fine shoreline via ContourLines' native overload) runs after it holding nothing and is not in the system's dependency; the main thread keeps only the line walking and heights. VfrChartTintSystem writes the texture on a Task and copies it in when done. Logged: "VFR chart lines" (segment counts). Colours (user screenshot after reopening, file read): every entry about 0.85 of its tint in one shot, so the hues hold and only the overall brightness moved between screenshots (the exposure log shows the same EV 14.83); ground green raised to 1.74 in the file.
   Then (user screenshot, the stall gone): water #c3d7e7 for #c4d6e8 and built-up #f7f670 for #f5f566 match; the low ground is a little grey (#dce0c8 for #deeac5); the mountains came out lemon (#fffd9b, #fcfd85): one gain does not fit every tint (the game keeps some of the ground's own colour under a tint). Each exact tint now has its own key in the file (band0..band7, the group entry's first and last tint; the blended bands follow), falling back to "ground"; the warm ones start from the gains under which the mountains looked right (1.15, 1.43, 2.00).
   Then (user screenshots, per-band gains in the file): greens, water, built-up and the orange matched; the 7,000-9,000 band, a blend of the lower green and the orange, took the green's high gain and came out lemon. Regrouped in order (user chose it from swatches of three layouts): (sea level-1,000, 1,000-2,000), (2,000-3,000, 3,000-5,000 blended, 5,000-7,000), (7,000-9,000, 9,000-12,000 blended, 12,000+); file keys band0, band1, band2, band4, band5, band7. Each group's lower band sits at half, so where the next group's channel lies on top its edge fades out cleanly.
@@ -1298,3 +1301,76 @@ Versions: MAJOR.MINOR.PATCH (the patch was meant as a letter, 1.1a, but the game
   "MAX SPD n KT IAS" is the highest of those over the airplane types in the city, in shown units (internal m/s / 2 x 1.944,
   see the speed-units note), rounded up to 10 kt; worked out from the prefabs when the chart is built. The preview's 230
   is a placeholder (no prefab data outside the game).
+
+## Pushback stall: logger add-on (2026-10-29)
+
+Known issue (user, 2026-10-28): a UPS airplane stopped in the Pushing phase at its gate and never moved again; two others
+stuck behind it, arrivals went around (correct). Cause not found from the normal log (no deadlock line). The user chose
+no core change for now (no Pushing timeout, no extra core log) and a separate logger instead.
+
+- `../RealisticAviationLogger`: development-only mod (never published, local Mods folder). Reads AtcSystem's private
+  maps by reflection (no API, no change here) once the tower job has finished on its own (never waited for).
+- Options: on/off (default off), total size cap 1-64 GB (default 16; files of 1 GB, a quarter of the cap below 4 GB; the
+  oldest `RealisticAviationLogger_*.log` deleted, nothing else), save folder (default `Logs/RealisticAviationLogger`).
+- Every tower update: ADD / CHG (old->new) / DEL of every entry of Flights, Pushbacks, AtGate, HeldBehind, TaxiHolds,
+  GateHolds, Released, RunwayExits, Zones, DepartureTurns, Runways, closures, ground delays, airspaces (fields that change
+  every tick are not counted as a change). Every 4th update (about 1 s): each ground airplane and each airborne one inside
+  an airspace (+1 NM) with position, heading, speed, current lane, navigation after the tower and the max speed the game
+  set before it (`navGame`), Blocker, Target, transport state, next path elements and navigation lanes, and all its tower
+  entries; every runway and airport. Every radio call (Api.Events.MessageSent with its text). RA options when they change.
+
+Logger finding (2026-10-29, UPS 1143688 at PortLand): the push stopped about 10 m in because the game itself set the max
+speed to 0 (`navGame` 0, Blocker Continuing with no airplane named: a lane it couldn't reserve), and the Pushing phase
+kept min(game speed, 3 m/s). AirplaneCargo01 826980 stood on the next lane (1261707, beside the push's 1261706; its
+reservation most likely, not confirmed) under a taxi hold behind the pusher, which is never given up (IsWaitingInLine):
+a wait-for cycle the tower made itself, and DetectDeadlocks didn't see it (the game's blocker names no airplane).
+Fix (user, 2026-10-29): while Pushing, the push goes at kPushbackSpeed whatever the game set. The push area is clear at
+the approval and taxiing airplanes are held before it, so whatever the game stops a push for is an airplane the tower
+holds behind it (user: an airplane standing where the push goes is the deadlock itself). Where the push ends is
+unchanged (max distance, path turn). No runway check in the push (user: a stand whose push reaches a runway before the
+path turns is a bad airport layout; none in the base game): check again if an airport DLC comes out.
+Not verified yet whether the game's target (about 1-2 m ahead while stopped) lets the airplane roll on at 3 m/s.
+
+## Security review fixes (user, 2026-11-04)
+
+External review of 161408d (and the weather add-on 592f437), checked against the code: H1 (survey loops step a float
+with no cap: an infinite or huge override never ends), H2 (FillAtisStates calls the provider without try/catch), M1
+(`kPhonetic[(letter - 1) % 26]` reads index -1 for 0), M2 (GetRunwayEnds / ToEndInfo read m_Runways without completing
+the tower job, and test `m_ClosedBy` instead of the closure tick), M3 (overrides unclamped), M4 (the job's catch clears
+the closures, so they are broadcast again), A1 (add-on ATIS frequency hashed from the entity, changes on reload and
+overlaps the center range), L7 (assembly version stays 1.0.0.0). M5, L1-L6, L8, L9, A2-A6 not checked.
+Decision (user): fold the needed ones into the coming updates a few at a time, chosen by Claude.
+Order: L7, M2, H2 + M1, H1 + M3 (clamps and an integer loop cap), M4; add-on A1. M5 with the next save-format change.
+
+## One arrival at a time per gate (user, 2026-11-19)
+
+Forum (Jen1, 2026-11-18): a vanilla cargo airport locked up. A departure held short because the last arrival's tail was
+still over the runway; that arrival was stuck behind arrivals waiting for their gates, which were taken by airplanes
+waiting to push back. User's fix: separate arrivals that use the same gate.
+- Checked just before approach clears a holding arrival (`GrantRunways`, next to the ground delay): if another airplane
+  bound for the same gate is between final and the gate, the arrival goes on holding; arrivals for other gates go on.
+- The gate is the stop the airplane's next route waypoint connects to (`TryGetGate`: Target -> Connected), read
+  directly, no path search. Lines can share a gate and a line can use several, so gates are compared, not lines.
+- "Between final and the gate" (`CollectInboundGate`, built during the scan each tick): an arrival cleared for the
+  approach (to the end of its landing roll), or a ground airplane whose next stop is a gate of the airport it is at,
+  not yet on the stand (stand lanes, or the gate's boarding vehicle). A departure's next stop is at another airport.
+- No new radio call; the arrival keeps holding as when it isn't its turn.
+- Built 2026-11-19, not yet tested in game.
+- Then (user, 2026-11-19, after a YouTube report of most airplanes holding at a busy airport; every gridlock seen so far
+  was at cargo gates): on/off per gate type and per airport, in the airport panel like the pattern side. Two checkboxes,
+  "One arrival per gate: cargo" (default on) and "...: passenger" (default off); `GateSpacingSetting` on the airport
+  building (bits kCargo, kPassenger), saved with the city. Per-gate choice not possible (a gate can't be selected on its
+  own). The gate's type is its prefab's `TransportStopData.m_CargoTransport` / `m_PassengerTransport`; a gate of neither
+  enabled type is never added to the inbound set (`UsesGateSpacing`).
+- Tested (user, 2026-11-21: works, airport not quiet; one runway, 7 gates). Log of 17:44–17:55: at the two cargo gates
+  no arrival was cleared before the previous one for the same gate had vacated the runway (0 of 20), at the passenger
+  gates 9 times (twice arriving at an occupied gate); arrivals per cargo gate about one a minute, as at passenger gates
+  (cargo turnaround at the gate 7–40 s). Done (user).
+- Open: the airport panel is getting long (user). Preview `docs/airport-panel-preview.html`: headings (airspace,
+  runway, ground, radio), ground delay toggle + limit on one row, gate spacing as [cargo][passenger] buttons on one
+  row. Chosen (user, 2026-11-21: "like the preview") and built: `headingRow` (InfoRow with a small blue caption),
+  ground delay = stepper + Checkbox on one row, gate spacing = `toggles` (each lit on its own); the radio rows say
+  "Frequency" under the "Radio" heading (airplane panel unchanged). New locale keys Heading.*, GateSpacing.Label,
+  Radio.Frequency; GateSpacing.Cargo/Passenger are now just "Cargo"/"Passenger". Not yet seen in game.
+- Default changed (user, 2026-11-21): both cargo and passenger off (`GateSpacingSetting.kDefault = 0`), so only
+  players who want it turn it on. Airports already set in a save keep their choice.

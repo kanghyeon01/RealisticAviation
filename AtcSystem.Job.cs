@@ -213,6 +213,8 @@ namespace RealisticAviation
             [ReadOnly] public BufferLookup<LaneObject> m_LaneObjects;
             [ReadOnly] public BufferLookup<LaneOverlap> m_LaneOverlaps;
             [ReadOnly] public ComponentLookup<LineUpSetting> m_LineUpData;
+            [ReadOnly] public ComponentLookup<GateSpacingSetting> m_GateSpacingData;
+            [ReadOnly] public ComponentLookup<Game.Prefabs.TransportStopData> m_TransportStopData;
             [ReadOnly] public ComponentLookup<LongPushbackAirport> m_LongPushbackData;
             [ReadOnly] public ComponentLookup<RunwayPattern> m_RunwayPatternData;
             [ReadOnly] public ComponentLookup<Game.Events.WeatherPhenomenon> m_WeatherPhenomenonData;
@@ -289,11 +291,13 @@ namespace RealisticAviation
                     ApplyApiGoArounds();
                     NativeArray<FlightScan> scans = new NativeArray<FlightScan>(m_Airplanes.Length, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
                     m_GroundCounts.Clear();
+                    NativeParallelHashSet<Entity> inboundGates = new NativeParallelHashSet<Entity>(16, Allocator.Temp);
                     int touched = 0;
                     for (int i = 0; i < m_Airplanes.Length; i++)
                     {
                         FlightScan scan = Scan(m_Airplanes[i]);
                         CountGroundTraffic(scan);
+                        CollectInboundGate(scan, inboundGates);
                         if (UpdateFlight(ref scan))
                         {
                             touched++;
@@ -310,7 +314,8 @@ namespace RealisticAviation
                         RemoveStaleRunwayExits();
                     }
                     UpdateGroundDelays();
-                    GrantRunways();
+                    GrantRunways(inboundGates);
+                    inboundGates.Dispose();
                     DetectDeadlocks(scans);
                     m_HeldBehind.Clear();
                     m_GateHolds.Clear();

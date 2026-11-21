@@ -637,7 +637,7 @@ namespace RealisticAviation
             /// for the ground airplane to go first; the ground airplane goes when it wins or the cleared arrival is still at
             /// least the departure gap away.
             /// </summary>
-            private void GrantRunways()
+            private void GrantRunways(NativeParallelHashSet<Entity> inboundGates)
             {
                 ReleaseLinedUp();
                 UnblockGroundQueues();
@@ -664,6 +664,13 @@ namespace RealisticAviation
                     {
                         // Ground delay: no new arrivals until the ground traffic has thinned out (the departures go first).
                         if (m_GroundDelays.ContainsKey(state.m_Airport))
+                        {
+                            continue;
+                        }
+                        // One arrival at a time per gate (user, 2026-11-19): while another airplane bound for the same gate is
+                        // between final and the gate, it goes on holding, so arrivals for a busy gate don't pile up on the
+                        // taxiways (a cargo airport locked up with the gate's departures unable to get out).
+                        if (!inboundGates.IsEmpty && TryGetGate(pair.Key, out Entity gate, out _) && inboundGates.Contains(gate))
                         {
                             continue;
                         }

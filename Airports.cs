@@ -129,6 +129,36 @@ namespace RealisticAviation
     }
 
     /// <summary>
+    /// "One arrival at a time per gate" for an airport, split by gate type (user, 2026-11-19: the gridlocks seen so far were
+    /// all at cargo gates): while an airplane bound for a gate of an enabled type is between final and the gate, another
+    /// arrival for that gate keeps holding. Set in the airport panel and stored on the airport building; an airport without
+    /// it uses the default: both off (user, 2026-11-21: only players who want it turn it on). A gate is cargo or passenger
+    /// by its prefab's TransportStopData. Saved with the city.
+    /// </summary>
+    public struct GateSpacingSetting : IComponentData, IQueryTypeParameter, ISerializable
+    {
+        public const byte kCargo = 1;
+        public const byte kPassenger = 2;
+        public const byte kDefault = 0;
+
+        public byte m_Types;
+
+        public static byte TypesOf(bool hasSetting, in GateSpacingSetting setting) => hasSetting ? setting.m_Types : kDefault;
+
+        public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter
+        {
+            SaveFormat.WriteVersion(writer);
+            writer.Write(m_Types);
+        }
+
+        public void Deserialize<TReader>(TReader reader) where TReader : IReader
+        {
+            SaveFormat.ReadVersion(reader, out _);
+            reader.Read(out m_Types);
+        }
+    }
+
+    /// <summary>
     /// Traffic pattern direction per runway end, set in the airport info panel and stored on every edge of the runway.
     /// Bit <see cref="kWithCurve"/> is the end landing in the edge curve's own direction, <see cref="kAgainstCurve"/> the
     /// other end; the low bits say right-hand, the same bits shifted by <see cref="kSetShift"/> say the player chose it.

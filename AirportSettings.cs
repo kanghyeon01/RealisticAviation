@@ -64,6 +64,22 @@ namespace RealisticAviation
             Mod.Log.Info($"Long pushback {(enable ? "enabled" : "disabled")} at airport {airport}");
         }
 
+        /// <summary>The gate types (<see cref="GateSpacingSetting"/> bits) that take one arrival at a time at this airport.</summary>
+        public static byte GetGateSpacing(EntityManager entityManager, Entity airport)
+        {
+            bool hasSetting = entityManager.HasComponent<GateSpacingSetting>(airport);
+            return GateSpacingSetting.TypesOf(hasSetting, hasSetting ? entityManager.GetComponentData<GateSpacingSetting>(airport) : default);
+        }
+
+        /// <summary>Turns one arrival at a time on or off for one gate type (<see cref="GateSpacingSetting.kCargo"/> or kPassenger).</summary>
+        public static void SetGateSpacing(EntityManager entityManager, Entity airport, byte type, bool enable)
+        {
+            byte types = GetGateSpacing(entityManager, airport);
+            types = (byte)(enable ? types | type : types & ~type);
+            Set(entityManager, airport, new GateSpacingSetting { m_Types = types });
+            Mod.Log.Info($"One arrival per gate at airport {airport}: cargo {((types & GateSpacingSetting.kCargo) != 0 ? "on" : "off")}, passenger {((types & GateSpacingSetting.kPassenger) != 0 ? "on" : "off")}");
+        }
+
         public static GroundDelaySetting GetGroundDelay(EntityManager entityManager, AtcSystem atcSystem, Entity airport)
         {
             return entityManager.HasComponent<GroundDelaySetting>(airport)

@@ -90,9 +90,9 @@ function RadioExchange(props) {
         exchange.pilot ? React.createElement("div", { style: exchange.pilotFirst ? TOWER_LINE_STYLE : PILOT_LINE_STYLE }, exchange.pilot) : null);
 }
 
-// A frequency's recent exchanges, oldest first, under a "Tower radio  TWR 118.300" row. A broadcast to all aircraft has
-// no readback (empty pilot line).
-function radioRows(key, box, translate) {
+// A frequency's recent exchanges, oldest first, under a "Tower radio  TWR 118.300" row (in the airport panel, under its
+// "Radio" heading, the row says "Frequency" instead: titleKey). A broadcast to all aircraft has no readback (empty pilot line).
+function radioRows(key, box, translate, titleKey, titleFallback) {
     const exchanges = (box && box.exchanges) || [];
     const children = [];
     for (let i = 0; i < exchanges.length; i++) {
@@ -103,7 +103,7 @@ function radioRows(key, box, translate) {
         children.push(React.createElement("div", { key: "empty", style: EMPTY_STYLE }, translate("RealisticAviation.Radio.Empty", "No recent transmissions")));
     }
     return [
-        React.createElement(InfoRow, { key: key + "Title", left: translate("RealisticAviation.Radio.Label", "Tower radio"), right: (box && box.label) || "", uppercase: true }),
+        React.createElement(InfoRow, { key: key + "Title", left: translate(titleKey || "RealisticAviation.Radio.Label", titleFallback || "Tower radio"), right: (box && box.label) || "", uppercase: true }),
         React.createElement("div", { key: key, style: RADIO_BOX_STYLE }, ...children),
     ];
 }
@@ -183,6 +183,24 @@ function stepper(value, onDown, onUp, dimmed) {
         React.createElement("div", { style: STEPPER_BUTTON_STYLE, onClick: onUp }, "+"));
 }
 
+// A row of small buttons each turned on or off on its own (several may be lit).
+function toggles(options) {
+    return React.createElement("div", { style: { display: "flex", alignItems: "center" } },
+        ...options.map((option) => React.createElement("div", {
+            key: option.key,
+            style: Object.assign({}, STEPPER_BUTTON_STYLE, { width: "auto", padding: "0 6rem", margin: "0 2rem" },
+                option.on ? { backgroundColor: "rgba(130, 200, 255, 0.6)" } : null),
+            onClick: option.onClick,
+        }, option.label)));
+}
+
+// A small heading over a group of rows in the airport panel (airspace, runway, ground, radio).
+const HEADING_STYLE = { color: "rgb(143, 184, 216)", fontSize: "12rem", letterSpacing: "1rem", textTransform: "uppercase" };
+
+function headingRow(key, label) {
+    return React.createElement(InfoRow, { key: key, left: React.createElement("div", { style: HEADING_STYLE }, label) });
+}
+
 function checkboxRow(key, label, checked, onChange, tooltip) {
     return React.createElement(InfoRow, {
         key: key,
@@ -193,10 +211,14 @@ function checkboxRow(key, label, checked, onChange, tooltip) {
     });
 }
 
-// Airport info panel: line up and wait for the airport, right-hand traffic pattern for each runway end, and the radio log.
+// Airport info panel (user, 2026-11-21: grouped under headings, related settings on one row; docs/airport-panel-preview.html):
+// airspace (class, code, VOR), runway (line up and wait, pattern side per runway end, approach charts), ground (long
+// pushback, ground delay with its limit, one arrival per gate for cargo / passenger gates), and the radio log.
 function AirportSection(props) {
     const { translate } = l10n.useLocalization();
+    const runways = props.runways || [];
     const rows = [
+        headingRow("airspaceHeading", translate("RealisticAviation.Heading.Airspace", "Airspace")),
         props.airspaceClass ? React.createElement(InfoRow, {
             key: "airspace",
             left: translate("RealisticAviation.Airspace.Label", "Airspace"),
@@ -220,23 +242,12 @@ function AirportSection(props) {
             uppercase: true,
             tooltip: translate("RealisticAviation.Code.Tooltip", ""),
         }) : null,
-        checkboxRow("lineUp", translate("RealisticAviation.LineUp.Label", "Line up and wait"), props.lineUp,
-            () => api.trigger(GROUP, "ToggleLineUpAndWait"), translate("RealisticAviation.LineUp.Tooltip", "")),
-        props.pushback ? checkboxRow("longPushback", translate("RealisticAviation.LongPushback.Label", "Long pushback"), props.longPushback,
-            () => api.trigger(GROUP, "ToggleLongPushback"), translate("RealisticAviation.LongPushback.Tooltip", "")) : null,
         checkboxRow("vor", translate("RealisticAviation.Vor.Label", "VOR"), props.vor,
             () => api.trigger(GROUP, "ToggleVor"), translate("RealisticAviation.Vor.Tooltip", "")),
-        checkboxRow("groundDelay", translate("RealisticAviation.GroundDelay.Toggle", "Ground delay"), props.groundDelay,
-            () => api.trigger(GROUP, "ToggleGroundDelay"), translate("RealisticAviation.GroundDelay.Tooltip", "")),
-        React.createElement(InfoRow, {
-            key: "groundDelayLimit",
-            left: translate("RealisticAviation.GroundDelay.Limit", "Ground delay limit"),
-            right: stepper(translate("RealisticAviation.GroundDelay.LimitValue", "{COUNT} airplanes").replace("{COUNT}", String(props.groundDelayLimit)),
-                () => api.trigger(GROUP, "AdjustGroundDelayLimit", -1), () => api.trigger(GROUP, "AdjustGroundDelayLimit", 1), !props.groundDelay),
-            uppercase: true,
-        }),
+        headingRow("runwayHeading", translate("RealisticAviation.Heading.Runway", "Runway")),
+        checkboxRow("lineUp", translate("RealisticAviation.LineUp.Label", "Line up and wait"), props.lineUp,
+            () => api.trigger(GROUP, "ToggleLineUpAndWait"), translate("RealisticAviation.LineUp.Tooltip", "")),
     ];
-    const runways = props.runways || [];
     const rightHand = translate("RealisticAviation.RightHand.Label", "right-hand pattern");
     const rightHandTooltip = translate("RealisticAviation.RightHand.Tooltip", "");
     for (let i = 0; i < runways.length; i++) {
@@ -259,14 +270,46 @@ function AirportSection(props) {
             tooltip: translate("RealisticAviation.Charts.Tooltip", ""),
         }));
     }
+    rows.push(headingRow("groundHeading", translate("RealisticAviation.Heading.Ground", "Ground")));
+    if (props.pushback) {
+        rows.push(checkboxRow("longPushback", translate("RealisticAviation.LongPushback.Label", "Long pushback"), props.longPushback,
+            () => api.trigger(GROUP, "ToggleLongPushback"), translate("RealisticAviation.LongPushback.Tooltip", "")));
+    }
+    // Ground delay: its limit and its checkbox on one row (the limit dimmed while it is off).
+    rows.push(React.createElement(InfoRow, {
+        key: "groundDelay",
+        left: translate("RealisticAviation.GroundDelay.Toggle", "Ground delay"),
+        right: React.createElement("div", { style: { display: "flex", alignItems: "center" } },
+            stepper(translate("RealisticAviation.GroundDelay.LimitValue", "{COUNT} airplanes").replace("{COUNT}", String(props.groundDelayLimit)),
+                () => api.trigger(GROUP, "AdjustGroundDelayLimit", -1), () => api.trigger(GROUP, "AdjustGroundDelayLimit", 1), !props.groundDelay),
+            React.createElement("div", { style: { marginLeft: "10rem" } },
+                React.createElement(Checkbox, { checked: !!props.groundDelay, onChange: () => api.trigger(GROUP, "ToggleGroundDelay") }))),
+        uppercase: true,
+        tooltip: translate("RealisticAviation.GroundDelay.Tooltip", ""),
+    }));
+    // One arrival per gate: a [Cargo] [Passenger] pair, each on or off on its own.
+    rows.push(React.createElement(InfoRow, {
+        key: "gateSpacing",
+        left: translate("RealisticAviation.GateSpacing.Label", "One arrival per gate"),
+        right: toggles([
+            { key: "cargo", label: translate("RealisticAviation.GateSpacing.Cargo", "Cargo"), on: props.gateSpacingCargo,
+                onClick: () => api.trigger(GROUP, "ToggleGateSpacing", 1) },
+            { key: "passenger", label: translate("RealisticAviation.GateSpacing.Passenger", "Passenger"), on: props.gateSpacingPassenger,
+                onClick: () => api.trigger(GROUP, "ToggleGateSpacing", 2) },
+        ]),
+        uppercase: true,
+        tooltip: translate("RealisticAviation.GateSpacing.Tooltip", ""),
+    }));
+    rows.push(headingRow("radioHeading", translate("RealisticAviation.Heading.Radio", "Radio")));
+    const frequencyKey = "RealisticAviation.Radio.Frequency";
     if (props.hasApproach) {
-        rows.push(...radioRows("approachRadio", props.approachRadio, translate));
+        rows.push(...radioRows("approachRadio", props.approachRadio, translate, frequencyKey, "Frequency"));
     }
     if (props.hasDeparture) {
-        rows.push(...radioRows("departureRadio", props.departureRadio, translate));
+        rows.push(...radioRows("departureRadio", props.departureRadio, translate, frequencyKey, "Frequency"));
     }
-    rows.push(...radioRows("towerRadio", props.towerRadio, translate));
-    rows.push(...radioRows("groundRadio", props.groundRadio, translate));
+    rows.push(...radioRows("towerRadio", props.towerRadio, translate, frequencyKey, "Frequency"));
+    rows.push(...radioRows("groundRadio", props.groundRadio, translate, frequencyKey, "Frequency"));
     return React.createElement(InfoSection, { disableFocus: true }, ...rows);
 }
 

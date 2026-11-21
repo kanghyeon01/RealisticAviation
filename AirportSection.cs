@@ -26,6 +26,7 @@ namespace RealisticAviation
         public const string kSetAirspaceClassTrigger = "SetAirspaceClass";
         public const string kSetAirportCodeTrigger = "SetAirportCode";
         public const string kOpenApproachChartTrigger = "OpenApproachChart";
+        public const string kToggleGateSpacingTrigger = "ToggleGateSpacing";
 
         private struct RunwayEnd
         {
@@ -58,6 +59,7 @@ namespace RealisticAviation
         private bool m_LongPushback;
         private bool m_Vor;
         private GroundDelaySetting m_GroundDelay;
+        private byte m_GateSpacing;
         private string m_EnteredCode;
         private string m_AutomaticCode;
         private bool m_InstrumentApproach;
@@ -80,6 +82,7 @@ namespace RealisticAviation
             AddBinding(new TriggerBinding<int>(Mod.kName, kSetAirspaceClassTrigger, SetAirspaceClass));
             AddBinding(new TriggerBinding<string>(Mod.kName, kSetAirportCodeTrigger, SetAirportCode));
             AddBinding(new TriggerBinding<int>(Mod.kName, kOpenApproachChartTrigger, OpenApproachChart));
+            AddBinding(new TriggerBinding<int>(Mod.kName, kToggleGateSpacingTrigger, ToggleGateSpacing));
             m_ChartWindow = World.GetOrCreateSystemManaged<ApproachChartWindowSystem>();
         }
 
@@ -117,6 +120,7 @@ namespace RealisticAviation
             m_EnteredCode = AirportCodes.GetEntered(EntityManager, m_Airport) ?? string.Empty;
             m_AutomaticCode = AirportCodes.GetAutomatic(EntityManager, m_NameSystem, m_Airport);
             m_GroundDelay = GetGroundDelay();
+            m_GateSpacing = AirportSettings.GetGateSpacing(EntityManager, m_Airport);
             m_InstrumentApproach = m_AtcSystem.GetOperatingValues(m_Airport).InstrumentApproach;
             IReadOnlyList<RunwayInfo> runways = m_AtcSystem.RunwayList;
             for (int i = 0; i < runways.Count; i++)
@@ -182,6 +186,10 @@ namespace RealisticAviation
             writer.Write(m_GroundDelay.m_Enabled);
             writer.PropertyName("groundDelayLimit");
             writer.Write((int)m_GroundDelay.m_Limit);
+            writer.PropertyName("gateSpacingCargo");
+            writer.Write((m_GateSpacing & GateSpacingSetting.kCargo) != 0);
+            writer.PropertyName("gateSpacingPassenger");
+            writer.Write((m_GateSpacing & GateSpacingSetting.kPassenger) != 0);
             writer.PropertyName("towerRadio");
             m_TowerRadio.Write(writer);
             writer.PropertyName("groundRadio");
@@ -305,6 +313,19 @@ namespace RealisticAviation
                 return;
             }
             AirportSettings.SetAirportCode(EntityManager, m_Airport, text);
+            m_InfoUISystem.RequestUpdate();
+        }
+
+        /// <summary>Flips one arrival at a time per gate for one gate type (GateSpacingSetting.kCargo or kPassenger).</summary>
+        private void ToggleGateSpacing(int type)
+        {
+            if (m_Airport == Entity.Null || !EntityManager.Exists(m_Airport)
+                || (type != GateSpacingSetting.kCargo && type != GateSpacingSetting.kPassenger))
+            {
+                return;
+            }
+            bool enabled = (AirportSettings.GetGateSpacing(EntityManager, m_Airport) & type) != 0;
+            AirportSettings.SetGateSpacing(EntityManager, m_Airport, (byte)type, !enabled);
             m_InfoUISystem.RequestUpdate();
         }
 

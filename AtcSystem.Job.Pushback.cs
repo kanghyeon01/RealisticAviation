@@ -180,7 +180,11 @@ namespace RealisticAviation
                                 Mod.Log.Info($"{entity} pushback turning after {pushed:F0} m");
                             }
                         }
-                        navigation.m_MaxSpeed = pushback.m_Phase == PushbackPhase.Pushing ? math.min(navigation.m_MaxSpeed, kPushbackSpeed) : 0f;
+                        // The tug's speed, whatever the game set: the push area was clear at the approval and taxiing airplanes
+                        // are held before it, so anything the game stops the push for is an airplane the tower holds behind the
+                        // push. It can reserve the lane the push moves onto, and the game then stops the push (Continuing, no
+                        // blocker named): both waited for good (2026-10-29 logger: a UPS stopped 10 m into its push).
+                        navigation.m_MaxSpeed = pushback.m_Phase == PushbackPhase.Pushing ? kPushbackSpeed : 0f;
                         break;
 
                     case PushbackPhase.Turning:
@@ -512,6 +516,82 @@ namespace RealisticAviation
                 }
                 float distance = DistanceToLane(entity, stand.m_StartLane);
                 return distance >= 0f && distance <= kGateLookAhead;
+            }
+
+            /// <summary>The gate (stop) of the airplane's next stop, and its stand lanes.</summary>
+            private bool TryGetGate(Entity entity, out Entity gate, out Game.Routes.RouteLane stand)
+            {
+                gate = Entity.Null;
+                stand = default;
+                if (!m_TargetData.TryGetComponent(entity, out Game.Common.Target target)
+                    || !m_RouteLaneData.TryGetComponent(target.m_Target, out stand)
+                    || !m_ConnectedData.TryGetComponent(target.m_Target, out Game.Routes.Connected connected))
+                {
+                    return false;
+                }
+                gate = connected.m_Connected;
+                return gate != Entity.Null;
+            }
+
+            /// <summary>
+            /// An airplane between final and its gate claims the gate: an arrival cleared for the approach (on through its
+            /// landing roll), or one on the ground taxiing to a gate of the airport it is at, not yet on the stand.
+            /// </summary>
+            private void CollectInboundGate(in FlightScan scan, NativeParallelHashSet<Entity> inboundGates)
+            {
+                Entity entity = scan.m_Entity;
+                bool claims = m_Flights.TryGetValue(entity, out Flight flight) && flight.m_Arrival
+                    ? flight.m_Clearance == Clearance.Cleared
+                    : !scan.m_Flying;
+                if (!claims || !TryGetGate(entity, out Entity gate, out Game.Routes.RouteLane stand))
+                {
+                    return;
+                }
+                if (!scan.m_Flying)
+                {
+                    Entity lane = m_CurrentLaneData[entity].m_Lane;
+                    if (lane == stand.m_StartLane || lane == stand.m_EndLane
+                        || (m_BoardingVehicleData.TryGetComponent(gate, out Game.Routes.BoardingVehicle boarding) && boarding.m_Vehicle == entity))
+                    {
+                        // At the gate: it is the gate's occupant now.
+                        return;
+                    }
+                    // A departure's next stop is at another airport.
+                    if (RootOf(gate) != GetAirportOf(entity))
+                    {
+                        return;
+                    }
+                }
+                if (UsesGateSpacing(gate))
+                {
+                    inboundGates.Add(gate);
+                }
+            }
+
+            /// <summary>
+            /// The gate's airport takes one arrival at a time at gates of its type (GateSpacingSetting; both off by default).
+            /// A gate for both cargo and passengers counts if either type is on.
+            /// </summary>
+            private bool UsesGateSpacing(Entity gate)
+            {
+                if (!m_PrefabRefData.TryGetComponent(gate, out PrefabRef prefab)
+                    || !m_TransportStopData.TryGetComponent(prefab.m_Prefab, out Game.Prefabs.TransportStopData stop))
+                {
+                    return false;
+                }
+                bool hasSetting = m_GateSpacingData.TryGetComponent(RootOf(gate), out GateSpacingSetting setting);
+                byte types = GateSpacingSetting.TypesOf(hasSetting, setting);
+                return (stop.m_CargoTransport && (types & GateSpacingSetting.kCargo) != 0)
+                    || (stop.m_PassengerTransport && (types & GateSpacingSetting.kPassenger) != 0);
+            }
+
+            private Entity RootOf(Entity entity)
+            {
+                while (m_OwnerData.TryGetComponent(entity, out Owner owner) && owner.m_Owner != Entity.Null)
+                {
+                    entity = owner.m_Owner;
+                }
+                return entity;
             }
 
             /// <summary>The airplane's next stop is a gate that another airplane is boarding at or still standing on.</summary>
