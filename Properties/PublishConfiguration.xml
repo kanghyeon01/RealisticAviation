@@ -83,7 +83,7 @@ These add-ons give the mod extra features. Please recommend good add-ons!
 - 공항별 "게이트별 도착기 분리" 옵션을 추가했습니다. 화물·여객 게이트를 따로 켤 수 있으며, 기본값은 둘 다 꺼짐입니다.
 - 공항 정보창 UI를 수정했습니다.
 - 푸쉬백 중 비행기가 가끔 멈추던 문제를 수정했습니다.</ChangeLog>
-  <GameVersion Value="1.6.*" />
+  <GameVersion Value="1.7.*" />
   <!-- Public on the site; NewVersion writes this back too. -->
   <AccessLevel Value="Public" />
   <ForumLink Value="https://forum.paradoxplaza.com/forum/threads/realistic-aviation-forum.1946341/" />
